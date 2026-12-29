@@ -2163,7 +2163,8 @@ func admitOutboundFrameForTest(t *testing.T, s *service, frame *outboundFrame) {
 
 func waitForTransportState(t *testing.T, s *service, retryDepth, outstanding int) {
 	t.Helper()
-	for range 10000 {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
 		s.transportMu.RLock()
 		gotRetry := len(s.retryq)
 		gotOutstanding := s.outstandingFrames
@@ -2171,7 +2172,11 @@ func waitForTransportState(t *testing.T, s *service, retryDepth, outstanding int
 		if gotRetry == retryDepth && gotOutstanding == outstanding {
 			return
 		}
+		if !time.Now().Before(deadline) {
+			break
+		}
 		runtime.Gosched()
+		time.Sleep(time.Millisecond)
 	}
 	s.transportMu.RLock()
 	defer s.transportMu.RUnlock()
@@ -2180,11 +2185,16 @@ func waitForTransportState(t *testing.T, s *service, retryDepth, outstanding int
 
 func waitForSchedulerTick(t *testing.T, s *service, tick uint64) {
 	t.Helper()
-	for range 10000 {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
 		if s.schedulerTick.Load() >= tick {
 			return
 		}
+		if !time.Now().Before(deadline) {
+			break
+		}
 		runtime.Gosched()
+		time.Sleep(time.Millisecond)
 	}
 	t.Fatalf("scheduler tick=%d, want at least %d", s.schedulerTick.Load(), tick)
 }
